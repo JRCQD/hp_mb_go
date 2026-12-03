@@ -3,11 +3,14 @@ package broker
 import (
 	"sync"
 	"sync/atomic"
+	"hp_go/subscriber"
 )
 
 
 type Topic struct {
 	Name string
+	subscribers []*subscriber.Subscriber
+	mu sync.RWMutex
 }
 
 type TopicRegistry struct {
