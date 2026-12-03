@@ -6,6 +6,6 @@ import (
 
 type Bus interface {
 	Publish(msg protocol.Message) error
-	Subscribe(topic string) *subscriber.Subscription
-	Unsubscribe(sub *subscriber.Subscription)
+	Subscribe(topic string) *subscriber.Subscriber
+	Unsubscribe(sub *subscriber.Subscriber)
 }
