@@ -1,6 +1,9 @@
 package broker
 
-import "sync"
+import (
+	"sync"
+	"sync/atomic"
+)
 
 
 type Topic struct {
@@ -9,16 +12,22 @@ type Topic struct {
 
 type TopicRegistry struct {
 	topics sync.Map
+	len atomic.Uint64
 }
 
 func NewRegistry() TopicRegistry {
-	return TopicRegistry{sync.Map{}}
+	return TopicRegistry{sync.Map{}, atomic.Uint64{}}
 }
 
 func (r *TopicRegistry) Create(name []byte) (*Topic, error) {
-	topic := Topic{Name: string(name)}
-	r.topics.Store(topic.Name, &topic)
-	return &topic, nil
+	topic := &Topic{Name: string(name)}
+	actual, loaded := r.topics.LoadOrStore(topic.Name, topic)
+
+	if loaded {
+		return actual.(*Topic), nil
+	}
+	r.len.Add(1)
+	return topic, nil
 }
 
 func (r *TopicRegistry) Get(name []byte) (*Topic, bool) {
@@ -30,9 +39,13 @@ func (r *TopicRegistry) Get(name []byte) (*Topic, bool) {
 }
 
 func (r *TopicRegistry) Delete(name []byte) {
-	r.topics.Delete(string(name))
+    _, loaded := r.topics.LoadAndDelete(string(name))
+
+    if loaded {
+        r.len.Add(^uint64(0))
+    }
 }
 
 func (r *TopicRegistry) Len() int {
-	return 1
+	return int(r.len.Load())
 }
