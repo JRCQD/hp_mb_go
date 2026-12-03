@@ -61,7 +61,8 @@ func TestTopicRegistryDelete(t *testing.T) {
 }
 
 func newTestTopicRegistry() *TopicRegistry {
-	return &TopicRegistry{topics: make(map[string]*Topic)}
+	registry := NewRegistry()
+	return &registry
 }
 
 var benchmarkTopic *Topic
