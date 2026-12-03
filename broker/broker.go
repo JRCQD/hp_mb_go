@@ -30,7 +30,7 @@ func (b *Broker) Dispatch(wm protocol.WireMessage, sub *subscriber.Subscriber) e
 }
 
 func (b *Broker) Broadcast(msg protocol.Message) error {
-	return nil
+	return b.topics.Broadcast(msg.Topic, msg.Message)
 }
 
 func (b *Broker) CreateTopic(topic []byte) error {

@@ -15,7 +15,7 @@ type Topic struct {
 	mu sync.RWMutex
 }
 
-func (t *Topic) Broadcast(msg protocol.Message) {
+func (t *Topic) broadcast(msg protocol.Message) {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 
@@ -77,4 +77,18 @@ func (r *TopicRegistry) Subscribe(name []byte, subscriber *subscriber.Subscriber
 func (r *TopicRegistry) Len() int {
 	// Len will eventually be correct, but isn't strongly consistent.
 	return int(r.len.Load())
+}
+
+func (r *TopicRegistry) Broadcast(name []byte, payload []byte) error {
+    topic, exists := r.Get(name)
+    if !exists {
+        return ErrNoSuchTopic
+    }
+
+    topic.broadcast(protocol.Message{
+        Topic:   name,
+        Message: payload,
+    })
+
+    return nil
 }
