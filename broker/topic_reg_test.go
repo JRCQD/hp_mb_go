@@ -41,6 +41,31 @@ func TestTopicRegistryLen(t *testing.T) {
 	}
 }
 
+func TestTopicRegistryLenDecrementsOnDelete(t *testing.T) {
+	registry := newTestTopicRegistry()
+	names := [][]byte{[]byte("events"), []byte("updates"), []byte("alerts")}
+
+	for _, name := range names {
+		if _, err := registry.Create(name); err != nil {
+			t.Fatalf("Create(%q) error = %v", name, err)
+		}
+	}
+
+	for index, name := range names {
+		want := len(names) - index - 1
+		registry.Delete(name)
+
+		if got := registry.Len(); got != want {
+			t.Errorf("Len() after Delete(%q) = %d, want %d", name, got, want)
+		}
+	}
+
+	registry.Delete([]byte("missing"))
+	if got := registry.Len(); got != 0 {
+		t.Errorf("Len() after deleting a missing topic = %d, want 0", got)
+	}
+}
+
 func TestTopicRegistryDelete(t *testing.T) {
 	registry := newTestTopicRegistry()
 	name := []byte("events")
