@@ -1,7 +1,7 @@
 package protocol
 
 type Message struct {
-	Topic   string
+	Topic   []byte
 	Message []byte
 }
 

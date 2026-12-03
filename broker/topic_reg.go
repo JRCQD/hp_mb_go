@@ -1,12 +1,13 @@
 package broker
 
 import (
+	"errors"
 	"hp_go/protocol"
 	"hp_go/subscriber"
 	"sync"
 	"sync/atomic"
 )
-
+ var ErrNoSuchTopic = errors.New("No topic with given name")
 
 type Topic struct {
 	Name string
@@ -21,6 +22,10 @@ func (t *Topic) Broadcast(msg protocol.Message) {
 	for _, sub := range t.subscribers {
 		sub.Queue <- msg
 	}
+}
+
+func (t *Topic) subscribe(subscriber *subscriber.Subscriber) {
+	t.subscribers = append(t.subscribers, subscriber)
 }
 
 type TopicRegistry struct {
@@ -57,6 +62,16 @@ func (r *TopicRegistry) Delete(name []byte) {
     if loaded {
         r.len.Add(^uint64(0))
     }
+}
+
+func (r *TopicRegistry) Subscribe(name []byte, subscriber *subscriber.Subscriber) error {
+	topic, exists := r.Get(name)
+	if exists {
+		topic.subscribe(subscriber)
+	} else {
+		return ErrNoSuchTopic
+	}
+	return nil
 }
 
 func (r *TopicRegistry) Len() int {
