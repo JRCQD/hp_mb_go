@@ -1,3 +1,3 @@
-package protocol
+package subscriber
 
 type Subscription struct{}
