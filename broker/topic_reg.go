@@ -1,9 +1,10 @@
 package broker
 
 import (
+	"hp_go/protocol"
+	"hp_go/subscriber"
 	"sync"
 	"sync/atomic"
-	"hp_go/subscriber"
 )
 
 
@@ -11,6 +12,15 @@ type Topic struct {
 	Name string
 	subscribers []*subscriber.Subscriber
 	mu sync.RWMutex
+}
+
+func (t *Topic) Broadcast(msg protocol.Message) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
+	for _, sub := range t.subscribers {
+		sub.Queue <- msg
+	}
 }
 
 type TopicRegistry struct {
