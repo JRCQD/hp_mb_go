@@ -47,5 +47,6 @@ func (r *TopicRegistry) Delete(name []byte) {
 }
 
 func (r *TopicRegistry) Len() int {
+	// Len will eventually be correct, but isn't strongly consistent.
 	return int(r.len.Load())
 }
