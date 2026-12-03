@@ -157,7 +157,7 @@ func BenchmarkDecode(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 
-	for range b.N {
+	for b.Loop() {
 		message, decodedBytes, err := Decode(frame)
 		if err != nil {
 			b.Fatal(err)
