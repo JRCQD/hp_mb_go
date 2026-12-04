@@ -1,4 +1,5 @@
 package bus
+
 import (
 	"hp_go/protocol"
 	"hp_go/subscriber"

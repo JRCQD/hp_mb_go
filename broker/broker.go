@@ -6,16 +6,13 @@ import (
 	"hp_go/subscriber"
 )
 
-type Broker struct{
+type Broker struct {
 	topics TopicRegistry
-	ctx context.Context
-
+	ctx    context.Context
 }
 
-
-
 func (b *Broker) Dispatch(wm protocol.WireMessage, sub *subscriber.Subscriber) error {
-	switch wm.Type{
+	switch wm.Type {
 	case protocol.BroadcastMessage:
 		return b.Broadcast(protocol.Message{Topic: wm.Topic, Message: wm.Payload})
 	case protocol.CreateTopic:

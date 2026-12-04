@@ -36,7 +36,7 @@ func (m *WireMessage) EncodedSize() int {
 	return 0
 }
 
-func (m * WireMessage) Encode(dst []byte) (int, error) {
+func (m *WireMessage) Encode(dst []byte) (int, error) {
 	return 0, nil
 }
 

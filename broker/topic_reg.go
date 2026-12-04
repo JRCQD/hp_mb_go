@@ -7,12 +7,13 @@ import (
 	"sync"
 	"sync/atomic"
 )
- var ErrNoSuchTopic = errors.New("No topic with given name")
+
+var ErrNoSuchTopic = errors.New("No topic with given name")
 
 type Topic struct {
-	Name string
+	Name        string
 	subscribers []*subscriber.Subscriber
-	mu sync.RWMutex
+	mu          sync.RWMutex
 }
 
 func (t *Topic) broadcast(msg protocol.Message) {
@@ -30,7 +31,7 @@ func (t *Topic) subscribe(subscriber *subscriber.Subscriber) {
 
 type TopicRegistry struct {
 	topics sync.Map
-	len atomic.Uint64
+	len    atomic.Uint64
 }
 
 func NewRegistry() TopicRegistry {
@@ -57,11 +58,11 @@ func (r *TopicRegistry) Get(name []byte) (*Topic, bool) {
 }
 
 func (r *TopicRegistry) Delete(name []byte) {
-    _, loaded := r.topics.LoadAndDelete(string(name))
+	_, loaded := r.topics.LoadAndDelete(string(name))
 
-    if loaded {
-        r.len.Add(^uint64(0))
-    }
+	if loaded {
+		r.len.Add(^uint64(0))
+	}
 }
 
 func (r *TopicRegistry) Subscribe(name []byte, subscriber *subscriber.Subscriber) error {
@@ -80,15 +81,15 @@ func (r *TopicRegistry) Len() int {
 }
 
 func (r *TopicRegistry) Broadcast(name []byte, payload []byte) error {
-    topic, exists := r.Get(name)
-    if !exists {
-        return ErrNoSuchTopic
-    }
+	topic, exists := r.Get(name)
+	if !exists {
+		return ErrNoSuchTopic
+	}
 
-    topic.broadcast(protocol.Message{
-        Topic:   name,
-        Message: payload,
-    })
+	topic.broadcast(protocol.Message{
+		Topic:   name,
+		Message: payload,
+	})
 
-    return nil
+	return nil
 }
