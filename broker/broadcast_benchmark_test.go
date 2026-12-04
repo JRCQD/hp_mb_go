@@ -23,7 +23,8 @@ func BenchmarkBroadcast(b *testing.B) {
 func benchmarkBroadcast(b *testing.B, subscriberCount, payloadSize int) {
 	topic := []byte("events")
 	payload := bytes.Repeat([]byte("x"), payloadSize)
-	broker := &Broker{topics: NewRegistry()}
+	reg := NewRegistry()
+	broker := &Broker{topics: &reg}
 
 	if _, err := broker.topics.Create(topic); err != nil {
 		b.Fatalf("Create() error = %v", err)
@@ -90,8 +91,8 @@ func benchmarkBroadcastConcurrent(
 ) {
 	topic := []byte("events")
 	payload := bytes.Repeat([]byte("x"), payloadSize)
-
-	broker := &Broker{topics: NewRegistry()}
+	reg := NewRegistry()
+	broker := &Broker{topics: &reg}
 
 	if _, err := broker.topics.Create(topic); err != nil {
 		b.Fatal(err)

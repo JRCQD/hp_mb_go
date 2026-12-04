@@ -7,8 +7,12 @@ import (
 )
 
 type Broker struct {
-	topics TopicRegistry
+	topics *TopicRegistry
 	ctx    context.Context
+}
+
+func NewBroker(ctx context.Context, topics *TopicRegistry) Broker {
+	return Broker{topics, ctx}
 }
 
 func (b *Broker) Dispatch(wm protocol.WireMessage, sub *subscriber.Subscriber) error {
@@ -18,9 +22,12 @@ func (b *Broker) Dispatch(wm protocol.WireMessage, sub *subscriber.Subscriber) e
 	case protocol.CreateTopic:
 		return b.CreateTopic(wm.Topic)
 	case protocol.DeleteTopic:
-		return b.DeleteTopic(wm.Topic)
+		// The implementation of delete can't fail
+		return nil
 	case protocol.Subscribe:
 		return b.Subscribe(wm.Topic, sub)
+	case protocol.Unsubscribe:
+		return b.Unsubscribe(wm.Topic, sub)
 	}
 
 	return protocol.ErrInvalidProtocolType
@@ -31,13 +38,18 @@ func (b *Broker) Broadcast(msg protocol.Message) error {
 }
 
 func (b *Broker) CreateTopic(topic []byte) error {
-	return nil
+	_, err := b.topics.Create(topic)
+	return err
 }
 
-func (b *Broker) DeleteTopic(topic []byte) error {
-	return nil
+func (b *Broker) DeleteTopic(topic []byte) {
+	b.topics.Delete(topic)
 }
 
 func (b *Broker) Subscribe(topic []byte, sub *subscriber.Subscriber) error {
 	return b.topics.Subscribe(topic, sub)
+}
+
+func (b *Broker) Unsubscribe(topic []byte, sub *subscriber.Subscriber) error {
+	return b.topics.Unsubscribe(topic, sub)
 }

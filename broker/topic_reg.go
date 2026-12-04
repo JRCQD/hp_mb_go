@@ -26,7 +26,26 @@ func (t *Topic) broadcast(msg protocol.Message) {
 }
 
 func (t *Topic) subscribe(subscriber *subscriber.Subscriber) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
 	t.subscribers = append(t.subscribers, subscriber)
+}
+
+func (t *Topic) unsubscribe(subscriber *subscriber.Subscriber) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	writeIndex := 0
+	for _, candidate := range t.subscribers {
+		if candidate != subscriber {
+			t.subscribers[writeIndex] = candidate
+			writeIndex++
+		}
+	}
+
+	clear(t.subscribers[writeIndex:])
+	t.subscribers = t.subscribers[:writeIndex]
 }
 
 type TopicRegistry struct {
@@ -72,6 +91,16 @@ func (r *TopicRegistry) Subscribe(name []byte, subscriber *subscriber.Subscriber
 	} else {
 		return ErrNoSuchTopic
 	}
+	return nil
+}
+
+func (r *TopicRegistry) Unsubscribe(name []byte, subscriber *subscriber.Subscriber) error {
+	topic, exists := r.Get(name)
+	if !exists {
+		return ErrNoSuchTopic
+	}
+
+	topic.unsubscribe(subscriber)
 	return nil
 }
 
