@@ -103,7 +103,10 @@ func (s *Session) readLoop() error {
 }
 
 func (s *Session) cleanup() {
-
+	for _, topic := range s.subscriptions {
+		topic.Unsubscribe(s.subscriber)
+	}
+	clear(s.subscriptions)
 }
 
 func (s *Session) dispatch(wm protocol.WireMessage) error {
