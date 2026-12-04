@@ -3,14 +3,16 @@ package subscriber
 import (
 	"context"
 	"hp_go/protocol"
+	"net"
 )
 
 type Subscriber struct {
 	Queue chan protocol.Message
+	conn net.Conn
 }
 
-func NewSubscriber(capacity int) *Subscriber {
-	return &Subscriber{Queue: make(chan protocol.Message, capacity)}
+func NewSubscriber(capacity int, conn net.Conn) *Subscriber {
+	return &Subscriber{Queue: make(chan protocol.Message, capacity), conn: conn}
 }
 
 func (s *Subscriber) Listen(ctx context.Context) {

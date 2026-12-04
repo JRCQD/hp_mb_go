@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"sync"
 	"testing"
-
-	"hp_go/subscriber"
 )
 
 func TestTopicRegistryCreateAndGet(t *testing.T) {
@@ -113,7 +111,7 @@ func TestTopicRegistryDelete(t *testing.T) {
 func TestTopicRegistryDeleteAndRecreateStartsEmpty(t *testing.T) {
 	registry := newTestTopicRegistry()
 	name := []byte("events")
-	oldSubscriber := subscriber.NewSubscriber(1)
+	oldSubscriber := newTestSubscriber(1, nil)
 
 	if _, err := registry.Create(name); err != nil {
 		t.Fatal(err)
@@ -140,7 +138,7 @@ func TestTopicRegistryDeleteAndRecreateStartsEmpty(t *testing.T) {
 func TestTopicRegistryMissingTopicErrors(t *testing.T) {
 	registry := newTestTopicRegistry()
 	name := []byte("missing")
-	sub := subscriber.NewSubscriber(1)
+	sub := newTestSubscriber(1, nil)
 
 	if err := registry.Broadcast(name, []byte("hello")); !errors.Is(err, ErrNoSuchTopic) {
 		t.Errorf("Broadcast() error = %v, want %v", err, ErrNoSuchTopic)
@@ -157,7 +155,7 @@ func TestTopicRegistryUnsubscribeNonMember(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := registry.Unsubscribe(name, subscriber.NewSubscriber(1)); err != nil {
+	if err := registry.Unsubscribe(name, newTestSubscriber(1, nil)); err != nil {
 		t.Fatalf("Unsubscribe() error = %v, want nil", err)
 	}
 }
@@ -169,7 +167,7 @@ func TestTopicRegistryConcurrentBroadcastAndSubscription(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	primary := subscriber.NewSubscriber(512)
+	primary := newTestSubscriber(512, nil)
 	if err := registry.Subscribe(name, primary); err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +196,7 @@ func TestTopicRegistryConcurrentBroadcastAndSubscription(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			temporary := subscriber.NewSubscriber(broadcasters * messagesPerRun)
+			temporary := newTestSubscriber(broadcasters*messagesPerRun, nil)
 			for range messagesPerRun {
 				if err := registry.Subscribe(name, temporary); err != nil {
 					errCh <- err

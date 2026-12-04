@@ -32,7 +32,7 @@ func benchmarkBroadcast(b *testing.B, subscriberCount, payloadSize int) {
 
 	subscribers := make([]*subscriber.Subscriber, subscriberCount)
 	for index := range subscribers {
-		subscribers[index] = subscriber.NewSubscriber(1)
+		subscribers[index] = newTestSubscriber(1, nil)
 		if err := broker.Subscribe(topic, subscribers[index]); err != nil {
 			b.Fatalf("Subscribe() error = %v", err)
 		}
@@ -108,7 +108,7 @@ func benchmarkBroadcastConcurrent(
 	ready.Add(subscriberCount)
 
 	for i := range subscribers {
-		sub := subscriber.NewSubscriber(capacity)
+		sub := newTestSubscriber(capacity, nil)
 		subscribers[i] = sub
 
 		if err := broker.Subscribe(topic, sub); err != nil {

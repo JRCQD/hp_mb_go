@@ -9,14 +9,14 @@ import (
 )
 
 func TestNewSubscriberQueueCapacity(t *testing.T) {
-	sub := NewSubscriber(3)
+	sub := NewSubscriber(3, nil)
 	if got := cap(sub.Queue); got != 3 {
 		t.Fatalf("queue capacity = %d, want 3", got)
 	}
 }
 
 func TestListenStopsOnContextCancellation(t *testing.T) {
-	sub := NewSubscriber(1)
+	sub := NewSubscriber(1, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 
@@ -34,7 +34,7 @@ func TestListenStopsOnContextCancellation(t *testing.T) {
 }
 
 func TestListenStopsWhenQueueCloses(t *testing.T) {
-	sub := NewSubscriber(1)
+	sub := NewSubscriber(1, nil)
 	done := make(chan struct{})
 
 	go func() {
@@ -51,7 +51,7 @@ func TestListenStopsWhenQueueCloses(t *testing.T) {
 }
 
 func TestListenConsumesQueuedMessages(t *testing.T) {
-	sub := NewSubscriber(1)
+	sub := NewSubscriber(1, nil)
 	sub.Queue <- protocol.Message{Topic: []byte("events"), Message: []byte("hello")}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -79,3 +79,4 @@ func TestListenConsumesQueuedMessages(t *testing.T) {
 		t.Fatal("Listen() did not stop after cancellation")
 	}
 }
+

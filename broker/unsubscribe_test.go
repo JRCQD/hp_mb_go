@@ -16,8 +16,8 @@ func TestTopicRegistryUnsubscribe(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	keep := subscriber.NewSubscriber(1)
-	remove := subscriber.NewSubscriber(1)
+	keep := newTestSubscriber(1, nil)
+	remove := newTestSubscriber(1, nil)
 	if err := registry.Subscribe(topic, keep); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestTopicRegistryUnsubscribeRemovesOnlyTarget(t *testing.T) {
 
 	subscribers := make([]*subscriber.Subscriber, 5)
 	for index := range subscribers {
-		subscribers[index] = subscriber.NewSubscriber(1)
+		subscribers[index] = newTestSubscriber(1, nil)
 		if err := registry.Subscribe(topic, subscribers[index]); err != nil {
 			t.Fatalf("Subscribe(%d) error = %v", index, err)
 		}
@@ -93,7 +93,7 @@ func TestBrokerDispatchUnsubscribe(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sub := subscriber.NewSubscriber(1)
+	sub := newTestSubscriber(1, nil)
 	broker := NewBroker(context.TODO(), registry)
 	if err := broker.Dispatch(protocol.WireMessage{Type: protocol.Subscribe, Topic: topic}, sub); err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestBrokerDispatchUnsubscribe(t *testing.T) {
 
 func TestTopicRegistryUnsubscribeMissingTopic(t *testing.T) {
 	registry := newTestTopicRegistry()
-	err := registry.Unsubscribe([]byte("missing"), subscriber.NewSubscriber(1))
+	err := registry.Unsubscribe([]byte("missing"), newTestSubscriber(1, nil))
 	if err != ErrNoSuchTopic {
 		t.Fatalf("Unsubscribe() error = %v, want %v", err, ErrNoSuchTopic)
 	}
@@ -139,7 +139,7 @@ func benchmarkUnsubscribe(b *testing.B, subscriberCount int) {
 
 	subscribers := make([]*subscriber.Subscriber, subscriberCount)
 	for index := range subscribers {
-		subscribers[index] = subscriber.NewSubscriber(1)
+		subscribers[index] = newTestSubscriber(1, nil)
 		if err := registry.Subscribe(topicName, subscribers[index]); err != nil {
 			b.Fatalf("Subscribe(%d) error = %v", index, err)
 		}
