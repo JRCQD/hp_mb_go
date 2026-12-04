@@ -120,8 +120,9 @@ func TestTopicRegistryUnsubscribeMissingTopic(t *testing.T) {
 	}
 }
 
+// go test -run '^$' -bench='^BenchmarkUnsubscribe$' -benchtime=10000x ./broker
 func BenchmarkUnsubscribe(b *testing.B) {
-	for _, subscriberCount := range []int{10, 100, 1000} {
+	for _, subscriberCount := range []int{10, 100, 1000, 10_000} {
 		b.Run(strconv.Itoa(subscriberCount), func(b *testing.B) {
 			benchmarkUnsubscribe(b, subscriberCount)
 		})
@@ -150,8 +151,7 @@ func benchmarkUnsubscribe(b *testing.B, subscriberCount int) {
 
 	for b.Loop() {
 		b.StopTimer()
-		copy(topic.subscribers, subscribers)
-		topic.subscribers = topic.subscribers[:subscriberCount]
+		topic.subscribers[target] = struct{}{}
 		b.StartTimer()
 
 		if err := registry.Unsubscribe(topicName, target); err != nil {

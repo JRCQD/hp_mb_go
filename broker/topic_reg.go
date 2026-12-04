@@ -12,7 +12,7 @@ var ErrNoSuchTopic = errors.New("No topic with given name")
 
 type Topic struct {
 	Name        string
-	subscribers []*subscriber.Subscriber
+	subscribers map[*subscriber.Subscriber]struct{}
 	mu          sync.RWMutex
 }
 
@@ -20,32 +20,26 @@ func (t *Topic) broadcast(msg protocol.Message) {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 
-	for _, sub := range t.subscribers {
+	for sub := range t.subscribers {
 		sub.Queue <- msg
 	}
 }
 
-func (t *Topic) subscribe(subscriber *subscriber.Subscriber) {
+func (t *Topic) subscribe(sub *subscriber.Subscriber) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	t.subscribers = append(t.subscribers, subscriber)
+	if t.subscribers == nil {
+		t.subscribers = make(map[*subscriber.Subscriber]struct{})
+	}
+	t.subscribers[sub] = struct{}{}
 }
 
 func (t *Topic) unsubscribe(subscriber *subscriber.Subscriber) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	writeIndex := 0
-	for _, candidate := range t.subscribers {
-		if candidate != subscriber {
-			t.subscribers[writeIndex] = candidate
-			writeIndex++
-		}
-	}
-
-	clear(t.subscribers[writeIndex:])
-	t.subscribers = t.subscribers[:writeIndex]
+	delete(t.subscribers, subscriber)
 }
 
 type TopicRegistry struct {
@@ -58,7 +52,10 @@ func NewRegistry() TopicRegistry {
 }
 
 func (r *TopicRegistry) Create(name []byte) (*Topic, error) {
-	topic := &Topic{Name: string(name)}
+	topic := &Topic{
+		Name:        string(name),
+		subscribers: make(map[*subscriber.Subscriber]struct{}),
+	}
 	actual, loaded := r.topics.LoadOrStore(topic.Name, topic)
 
 	if loaded {
