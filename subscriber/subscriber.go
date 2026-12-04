@@ -16,7 +16,10 @@ func NewSubscriber(capacity int) *Subscriber {
 func (s *Subscriber) Listen(ctx context.Context) {
 	for {
 		select {
-		case msg := <-s.Queue:
+		case msg, ok := <-s.Queue:
+			if !ok {
+				return
+			}
 			s.dispatchMessage(&msg)
 		case <-ctx.Done():
 			return

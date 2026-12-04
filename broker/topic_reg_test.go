@@ -1,9 +1,13 @@
 package broker
 
 import (
+	"errors"
 	"math/rand"
 	"strconv"
+	"sync"
 	"testing"
+
+	"hp_go/subscriber"
 )
 
 func TestTopicRegistryCreateAndGet(t *testing.T) {
@@ -24,6 +28,27 @@ func TestTopicRegistryCreateAndGet(t *testing.T) {
 	}
 	if got != created {
 		t.Errorf("Get() returned %p, want created topic %p", got, created)
+	}
+}
+
+func TestTopicRegistryCreateIsIdempotent(t *testing.T) {
+	registry := newTestTopicRegistry()
+	name := []byte("events")
+
+	first, err := registry.Create(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := registry.Create(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if second != first {
+		t.Fatal("duplicate Create() returned a different topic")
+	}
+	if got := registry.Len(); got != 1 {
+		t.Errorf("Len() after duplicate Create() = %d, want 1", got)
 	}
 }
 
@@ -82,6 +107,119 @@ func TestTopicRegistryDelete(t *testing.T) {
 	}
 	if got := registry.Len(); got != 0 {
 		t.Errorf("Len() after Delete() = %d, want 0", got)
+	}
+}
+
+func TestTopicRegistryDeleteAndRecreateStartsEmpty(t *testing.T) {
+	registry := newTestTopicRegistry()
+	name := []byte("events")
+	oldSubscriber := subscriber.NewSubscriber(1)
+
+	if _, err := registry.Create(name); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Subscribe(name, oldSubscriber); err != nil {
+		t.Fatal(err)
+	}
+	registry.Delete(name)
+
+	if _, err := registry.Create(name); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Broadcast(name, []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case got := <-oldSubscriber.Queue:
+		t.Fatalf("old subscriber received message after topic recreation: %#v", got)
+	default:
+	}
+}
+
+func TestTopicRegistryMissingTopicErrors(t *testing.T) {
+	registry := newTestTopicRegistry()
+	name := []byte("missing")
+	sub := subscriber.NewSubscriber(1)
+
+	if err := registry.Broadcast(name, []byte("hello")); !errors.Is(err, ErrNoSuchTopic) {
+		t.Errorf("Broadcast() error = %v, want %v", err, ErrNoSuchTopic)
+	}
+	if err := registry.Subscribe(name, sub); !errors.Is(err, ErrNoSuchTopic) {
+		t.Errorf("Subscribe() error = %v, want %v", err, ErrNoSuchTopic)
+	}
+}
+
+func TestTopicRegistryUnsubscribeNonMember(t *testing.T) {
+	registry := newTestTopicRegistry()
+	name := []byte("events")
+	if _, err := registry.Create(name); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := registry.Unsubscribe(name, subscriber.NewSubscriber(1)); err != nil {
+		t.Fatalf("Unsubscribe() error = %v, want nil", err)
+	}
+}
+
+func TestTopicRegistryConcurrentBroadcastAndSubscription(t *testing.T) {
+	registry := newTestTopicRegistry()
+	name := []byte("events")
+	if _, err := registry.Create(name); err != nil {
+		t.Fatal(err)
+	}
+
+	primary := subscriber.NewSubscriber(512)
+	if err := registry.Subscribe(name, primary); err != nil {
+		t.Fatal(err)
+	}
+
+	const (
+		broadcasters   = 4
+		messagesPerRun = 100
+	)
+	var wg sync.WaitGroup
+	errCh := make(chan error, broadcasters)
+
+	for range broadcasters {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range messagesPerRun {
+				if err := registry.Broadcast(name, []byte("hello")); err != nil {
+					errCh <- err
+					return
+				}
+			}
+		}()
+	}
+
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			temporary := subscriber.NewSubscriber(broadcasters * messagesPerRun)
+			for range messagesPerRun {
+				if err := registry.Subscribe(name, temporary); err != nil {
+					errCh <- err
+					return
+				}
+				if err := registry.Unsubscribe(name, temporary); err != nil {
+					errCh <- err
+					return
+				}
+			}
+		}()
+	}
+
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Errorf("concurrent registry operation error = %v", err)
+	}
+
+	if got := len(primary.Queue); got != broadcasters*messagesPerRun {
+		t.Errorf("primary subscriber received %d messages, want %d", got, broadcasters*messagesPerRun)
 	}
 }
 

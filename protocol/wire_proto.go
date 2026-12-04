@@ -87,6 +87,9 @@ func Decode(src []byte) (WireMessage, int, error) {
 	topicLength := int(header[1])
 	topicEnd := HeaderSize + topicLength
 	msgLength := int(binary.BigEndian.Uint32(header[2:HeaderSize]))
+	if msgLength > MaxPayloadSize {
+		return WireMessage{}, 0, ErrPayloadTooLarge
+	}
 	payloadEnd := topicEnd + msgLength
 	if len(src) < payloadEnd {
 		return WireMessage{}, 0, io.ErrUnexpectedEOF

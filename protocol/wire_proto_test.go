@@ -140,6 +140,58 @@ func TestWireMessageEncodeErrors(t *testing.T) {
 	}
 }
 
+func TestWireMessageEncodeBoundarySizes(t *testing.T) {
+	want := WireMessage{
+		Type:    BroadcastMessage,
+		Topic:   bytes.Repeat([]byte("t"), MaxTopicSize),
+		Payload: bytes.Repeat([]byte("p"), MaxPayloadSize),
+	}
+	dst := make([]byte, want.EncodedSize())
+
+	encoded, err := want.Encode(dst)
+	if err != nil {
+		t.Fatalf("Encode() error = %v", err)
+	}
+	if encoded != len(dst) {
+		t.Fatalf("Encode() bytes written = %d, want %d", encoded, len(dst))
+	}
+
+	got, consumed, err := Decode(dst)
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+	if consumed != len(dst) || len(got.Topic) != MaxTopicSize || len(got.Payload) != MaxPayloadSize {
+		t.Fatalf("Decode() consumed %d, topic %d, payload %d; want %d, %d, %d", consumed, len(got.Topic), len(got.Payload), len(dst), MaxTopicSize, MaxPayloadSize)
+	}
+}
+
+func TestWireMessageEmptyFields(t *testing.T) {
+	want := WireMessage{Type: CreateTopic}
+	dst := make([]byte, want.EncodedSize())
+
+	encoded, err := want.Encode(dst)
+	if err != nil {
+		t.Fatalf("Encode() error = %v", err)
+	}
+	got, consumed, err := Decode(dst[:encoded])
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+	if consumed != HeaderSize || len(got.Topic) != 0 || len(got.Payload) != 0 {
+		t.Fatalf("Decode() = %#v, consumed %d; want empty fields and consumed %d", got, consumed, HeaderSize)
+	}
+}
+
+func TestWireMessageNil(t *testing.T) {
+	var message *WireMessage
+	if got := message.EncodedSize(); got != 0 {
+		t.Errorf("EncodedSize() = %d, want 0", got)
+	}
+	if _, err := message.Encode(nil); !errors.Is(err, ErrNilWireMessage) {
+		t.Errorf("Encode() error = %v, want %v", err, ErrNilWireMessage)
+	}
+}
+
 func TestDecodeIncompleteHeader(t *testing.T) {
 	_, consumed, err := Decode(make([]byte, HeaderSize-1))
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
@@ -214,6 +266,28 @@ func TestDecodeInvalidProtocolType(t *testing.T) {
 	if consumed != 0 {
 		t.Errorf("Decode() consumed = %d, want 0", consumed)
 	}
+}
+
+func TestDecodePayloadTooLarge(t *testing.T) {
+	frame := make([]byte, HeaderSize)
+	binary.BigEndian.PutUint32(frame[2:HeaderSize], MaxPayloadSize+1)
+
+	_, consumed, err := Decode(frame)
+	if !errors.Is(err, ErrPayloadTooLarge) {
+		t.Fatalf("Decode() error = %v, want %v", err, ErrPayloadTooLarge)
+	}
+	if consumed != 0 {
+		t.Errorf("Decode() consumed = %d, want 0", consumed)
+	}
+}
+
+func FuzzDecodeNeverPanics(f *testing.F) {
+	f.Add(encodeTestMessage(BroadcastMessage, []byte("events"), []byte("hello")))
+	f.Add(make([]byte, HeaderSize))
+
+	f.Fuzz(func(t *testing.T, src []byte) {
+		_, _, _ = Decode(src)
+	})
 }
 
 var (

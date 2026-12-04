@@ -22,7 +22,7 @@ func (b *Broker) Dispatch(wm protocol.WireMessage, sub *subscriber.Subscriber) e
 	case protocol.CreateTopic:
 		return b.CreateTopic(wm.Topic)
 	case protocol.DeleteTopic:
-		// The implementation of delete can't fail
+		b.DeleteTopic(wm.Topic)
 		return nil
 	case protocol.Subscribe:
 		return b.Subscribe(wm.Topic, sub)
