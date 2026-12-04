@@ -35,7 +35,7 @@ func (t *Topic) subscribe(sub *subscriber.Subscriber) {
 	t.subscribers[sub] = struct{}{}
 }
 
-func (t *Topic) unsubscribe(subscriber *subscriber.Subscriber) {
+func (t *Topic) Unsubscribe(subscriber *subscriber.Subscriber) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
@@ -47,8 +47,8 @@ type TopicRegistry struct {
 	len    atomic.Uint64
 }
 
-func NewRegistry() TopicRegistry {
-	return TopicRegistry{sync.Map{}, atomic.Uint64{}}
+func NewRegistry() *TopicRegistry {
+	return &TopicRegistry{sync.Map{}, atomic.Uint64{}}
 }
 
 func (r *TopicRegistry) Create(name []byte) (*Topic, error) {
@@ -81,14 +81,14 @@ func (r *TopicRegistry) Delete(name []byte) {
 	}
 }
 
-func (r *TopicRegistry) Subscribe(name []byte, subscriber *subscriber.Subscriber) error {
+func (r *TopicRegistry) Subscribe(name []byte, subscriber *subscriber.Subscriber) (*Topic, error) {
 	topic, exists := r.Get(name)
 	if exists {
 		topic.subscribe(subscriber)
 	} else {
-		return ErrNoSuchTopic
+		return topic, ErrNoSuchTopic
 	}
-	return nil
+	return topic, nil
 }
 
 func (r *TopicRegistry) Unsubscribe(name []byte, subscriber *subscriber.Subscriber) error {
@@ -97,7 +97,7 @@ func (r *TopicRegistry) Unsubscribe(name []byte, subscriber *subscriber.Subscrib
 		return ErrNoSuchTopic
 	}
 
-	topic.unsubscribe(subscriber)
+	topic.Unsubscribe(subscriber)
 	return nil
 }
 

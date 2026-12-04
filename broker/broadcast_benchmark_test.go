@@ -24,7 +24,7 @@ func benchmarkBroadcast(b *testing.B, subscriberCount, payloadSize int) {
 	topic := []byte("events")
 	payload := bytes.Repeat([]byte("x"), payloadSize)
 	reg := NewRegistry()
-	broker := &Broker{topics: &reg}
+	broker := &Broker{topics: reg}
 
 	if _, err := broker.topics.Create(topic); err != nil {
 		b.Fatalf("Create() error = %v", err)
@@ -33,7 +33,7 @@ func benchmarkBroadcast(b *testing.B, subscriberCount, payloadSize int) {
 	subscribers := make([]*subscriber.Subscriber, subscriberCount)
 	for index := range subscribers {
 		subscribers[index] = newTestSubscriber(1, nil)
-		if err := broker.Subscribe(topic, subscribers[index]); err != nil {
+		if _, err := broker.Subscribe(topic, subscribers[index]); err != nil {
 			b.Fatalf("Subscribe() error = %v", err)
 		}
 	}
@@ -92,7 +92,7 @@ func benchmarkBroadcastConcurrent(
 	topic := []byte("events")
 	payload := bytes.Repeat([]byte("x"), payloadSize)
 	reg := NewRegistry()
-	broker := &Broker{topics: &reg}
+	broker := &Broker{topics: reg}
 
 	if _, err := broker.topics.Create(topic); err != nil {
 		b.Fatal(err)
@@ -111,7 +111,7 @@ func benchmarkBroadcastConcurrent(
 		sub := newTestSubscriber(capacity, nil)
 		subscribers[i] = sub
 
-		if err := broker.Subscribe(topic, sub); err != nil {
+		if _, err := broker.Subscribe(topic, sub); err != nil {
 			b.Fatal(err)
 		}
 	}

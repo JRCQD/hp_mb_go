@@ -25,7 +25,8 @@ func (b *Broker) Dispatch(wm protocol.WireMessage, sub *subscriber.Subscriber) e
 		b.DeleteTopic(wm.Topic)
 		return nil
 	case protocol.Subscribe:
-		return b.Subscribe(wm.Topic, sub)
+		_, err := b.Subscribe(wm.Topic, sub)
+		return err
 	case protocol.Unsubscribe:
 		return b.Unsubscribe(wm.Topic, sub)
 	}
@@ -46,8 +47,9 @@ func (b *Broker) DeleteTopic(topic []byte) {
 	b.topics.Delete(topic)
 }
 
-func (b *Broker) Subscribe(topic []byte, sub *subscriber.Subscriber) error {
-	return b.topics.Subscribe(topic, sub)
+func (b *Broker) Subscribe(topic []byte, sub *subscriber.Subscriber) (*Topic, error) {
+	t, err := b.topics.Subscribe(topic, sub)
+	return t, err
 }
 
 func (b *Broker) Unsubscribe(topic []byte, sub *subscriber.Subscriber) error {

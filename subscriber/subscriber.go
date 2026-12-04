@@ -2,31 +2,32 @@ package subscriber
 
 import (
 	"context"
+	"errors"
 	"hp_go/protocol"
 	"net"
 )
 
 type Subscriber struct {
 	Queue chan protocol.Message
-	conn net.Conn
+	conn  net.Conn
 }
 
 func NewSubscriber(capacity int, conn net.Conn) *Subscriber {
 	return &Subscriber{Queue: make(chan protocol.Message, capacity), conn: conn}
 }
 
-func (s *Subscriber) Listen(ctx context.Context) {
+func (s *Subscriber) Listen(ctx context.Context) error {
 	buffer := make([]byte, 4096)
 
 	for {
 		select {
 		case msg, ok := <-s.Queue:
 			if !ok {
-				return
+				return errors.New("error receiving message")
 			}
 			s.dispatchMessage(&msg, buffer)
 		case <-ctx.Done():
-			return
+			return nil
 		}
 	}
 }
@@ -37,7 +38,6 @@ func (s *Subscriber) dispatchMessage(msg *protocol.Message, buffer []byte) error
 	if cap(buffer) < size {
 		buffer = make([]byte, max(size, cap(buffer)*2))
 	}
-
 
 	n, err := msg.Encode(buffer[:size])
 	if err != nil {

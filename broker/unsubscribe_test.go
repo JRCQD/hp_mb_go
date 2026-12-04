@@ -18,10 +18,10 @@ func TestTopicRegistryUnsubscribe(t *testing.T) {
 
 	keep := newTestSubscriber(1, nil)
 	remove := newTestSubscriber(1, nil)
-	if err := registry.Subscribe(topic, keep); err != nil {
+	if _, err := registry.Subscribe(topic, keep); err != nil {
 		t.Fatal(err)
 	}
-	if err := registry.Subscribe(topic, remove); err != nil {
+	if _, err := registry.Subscribe(topic, remove); err != nil {
 		t.Fatal(err)
 	}
 
@@ -57,7 +57,7 @@ func TestTopicRegistryUnsubscribeRemovesOnlyTarget(t *testing.T) {
 	subscribers := make([]*subscriber.Subscriber, 5)
 	for index := range subscribers {
 		subscribers[index] = newTestSubscriber(1, nil)
-		if err := registry.Subscribe(topic, subscribers[index]); err != nil {
+		if _, err := registry.Subscribe(topic, subscribers[index]); err != nil {
 			t.Fatalf("Subscribe(%d) error = %v", index, err)
 		}
 	}
@@ -140,7 +140,7 @@ func benchmarkUnsubscribe(b *testing.B, subscriberCount int) {
 	subscribers := make([]*subscriber.Subscriber, subscriberCount)
 	for index := range subscribers {
 		subscribers[index] = newTestSubscriber(1, nil)
-		if err := registry.Subscribe(topicName, subscribers[index]); err != nil {
+		if _, err := registry.Subscribe(topicName, subscribers[index]); err != nil {
 			b.Fatalf("Subscribe(%d) error = %v", index, err)
 		}
 	}

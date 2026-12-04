@@ -116,7 +116,7 @@ func TestTopicRegistryDeleteAndRecreateStartsEmpty(t *testing.T) {
 	if _, err := registry.Create(name); err != nil {
 		t.Fatal(err)
 	}
-	if err := registry.Subscribe(name, oldSubscriber); err != nil {
+	if _, err := registry.Subscribe(name, oldSubscriber); err != nil {
 		t.Fatal(err)
 	}
 	registry.Delete(name)
@@ -143,7 +143,7 @@ func TestTopicRegistryMissingTopicErrors(t *testing.T) {
 	if err := registry.Broadcast(name, []byte("hello")); !errors.Is(err, ErrNoSuchTopic) {
 		t.Errorf("Broadcast() error = %v, want %v", err, ErrNoSuchTopic)
 	}
-	if err := registry.Subscribe(name, sub); !errors.Is(err, ErrNoSuchTopic) {
+	if _, err := registry.Subscribe(name, sub); !errors.Is(err, ErrNoSuchTopic) {
 		t.Errorf("Subscribe() error = %v, want %v", err, ErrNoSuchTopic)
 	}
 }
@@ -168,7 +168,7 @@ func TestTopicRegistryConcurrentBroadcastAndSubscription(t *testing.T) {
 	}
 
 	primary := newTestSubscriber(512, nil)
-	if err := registry.Subscribe(name, primary); err != nil {
+	if _, err := registry.Subscribe(name, primary); err != nil {
 		t.Fatal(err)
 	}
 
@@ -198,7 +198,7 @@ func TestTopicRegistryConcurrentBroadcastAndSubscription(t *testing.T) {
 			defer wg.Done()
 			temporary := newTestSubscriber(broadcasters*messagesPerRun, nil)
 			for range messagesPerRun {
-				if err := registry.Subscribe(name, temporary); err != nil {
+				if _, err := registry.Subscribe(name, temporary); err != nil {
 					errCh <- err
 					return
 				}
@@ -223,7 +223,7 @@ func TestTopicRegistryConcurrentBroadcastAndSubscription(t *testing.T) {
 
 func newTestTopicRegistry() *TopicRegistry {
 	registry := NewRegistry()
-	return &registry
+	return registry
 }
 
 var benchmarkTopic *Topic
