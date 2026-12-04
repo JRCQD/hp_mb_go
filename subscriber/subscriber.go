@@ -16,19 +16,36 @@ func NewSubscriber(capacity int, conn net.Conn) *Subscriber {
 }
 
 func (s *Subscriber) Listen(ctx context.Context) {
+	buffer := make([]byte, 4096)
+
 	for {
 		select {
 		case msg, ok := <-s.Queue:
 			if !ok {
 				return
 			}
-			s.dispatchMessage(&msg)
+			s.dispatchMessage(&msg, buffer)
 		case <-ctx.Done():
 			return
 		}
 	}
 }
 
-func (s *Subscriber) dispatchMessage(msg *protocol.Message) {
+func (s *Subscriber) dispatchMessage(msg *protocol.Message, buffer []byte) error {
 
+	size := msg.EncodedSize()
+	if cap(buffer) < size {
+		buffer = make([]byte, max(size, cap(buffer)*2))
+	}
+
+
+	n, err := msg.Encode(buffer[:size])
+	if err != nil {
+		return err
+	}
+
+	if _, err := s.conn.Write(buffer[:n]); err != nil {
+		return err
+	}
+	return nil
 }
