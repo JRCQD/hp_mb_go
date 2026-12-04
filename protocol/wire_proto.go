@@ -26,6 +26,12 @@ const (
 
 var ErrInvalidProtocolType = errors.New("invalid protocol type")
 
+var (
+	ErrNilWireMessage  = errors.New("nil wire message")
+	ErrTopicTooLarge   = errors.New("topic exceeds maximum size")
+	ErrPayloadTooLarge = errors.New("payload exceeds maximum size")
+)
+
 type WireMessage struct {
 	Type    ProtocolType
 	Topic   []byte
@@ -33,11 +39,39 @@ type WireMessage struct {
 }
 
 func (m *WireMessage) EncodedSize() int {
-	return 0
+	if m == nil {
+		return 0
+	}
+
+	return HeaderSize + len(m.Topic) + len(m.Payload)
 }
 
 func (m *WireMessage) Encode(dst []byte) (int, error) {
-	return 0, nil
+	if m == nil {
+		return 0, ErrNilWireMessage
+	}
+	if m.Type > Unsubscribe {
+		return 0, fmt.Errorf("%w: %d", ErrInvalidProtocolType, m.Type)
+	}
+	if len(m.Topic) > MaxTopicSize {
+		return 0, ErrTopicTooLarge
+	}
+	if len(m.Payload) > MaxPayloadSize {
+		return 0, ErrPayloadTooLarge
+	}
+
+	size := m.EncodedSize()
+	if len(dst) < size {
+		return 0, io.ErrShortBuffer
+	}
+
+	dst[0] = byte(m.Type)
+	dst[1] = byte(len(m.Topic))
+	binary.BigEndian.PutUint32(dst[2:HeaderSize], uint32(len(m.Payload)))
+	copy(dst[HeaderSize:], m.Topic)
+	copy(dst[HeaderSize+len(m.Topic):size], m.Payload)
+
+	return size, nil
 }
 
 func Decode(src []byte) (WireMessage, int, error) {

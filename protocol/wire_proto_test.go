@@ -71,6 +71,75 @@ func TestDecode(t *testing.T) {
 	}
 }
 
+func TestWireMessageEncode(t *testing.T) {
+	want := WireMessage{
+		Type:    BroadcastMessage,
+		Topic:   []byte("events"),
+		Payload: []byte("hello"),
+	}
+	dst := make([]byte, want.EncodedSize()+4)
+
+	encoded, err := want.Encode(dst)
+	if err != nil {
+		t.Fatalf("Encode() error = %v", err)
+	}
+	if encoded != want.EncodedSize() {
+		t.Fatalf("Encode() bytes written = %d, want %d", encoded, want.EncodedSize())
+	}
+
+	got, consumed, err := Decode(dst[:encoded])
+	if err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+	if consumed != encoded {
+		t.Errorf("Decode() consumed = %d, want %d", consumed, encoded)
+	}
+	if got.Type != want.Type || !bytes.Equal(got.Topic, want.Topic) || !bytes.Equal(got.Payload, want.Payload) {
+		t.Errorf("Decode(Encode(message)) = %#v, want %#v", got, want)
+	}
+}
+
+func TestWireMessageEncodeErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		message WireMessage
+		buffer  int
+		wantErr error
+	}{
+		{
+			name:    "invalid protocol type",
+			message: WireMessage{Type: ProtocolType(255)},
+			wantErr: ErrInvalidProtocolType,
+		},
+		{
+			name:    "topic too large",
+			message: WireMessage{Topic: bytes.Repeat([]byte("t"), MaxTopicSize+1)},
+			wantErr: ErrTopicTooLarge,
+		},
+		{
+			name:    "payload too large",
+			message: WireMessage{Payload: bytes.Repeat([]byte("p"), MaxPayloadSize+1)},
+			wantErr: ErrPayloadTooLarge,
+		},
+		{
+			name:    "short destination",
+			message: WireMessage{Topic: []byte("events"), Payload: []byte("hello")},
+			buffer:  HeaderSize,
+			wantErr: io.ErrShortBuffer,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dst := make([]byte, test.buffer)
+			_, err := test.message.Encode(dst)
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("Encode() error = %v, want %v", err, test.wantErr)
+			}
+		})
+	}
+}
+
 func TestDecodeIncompleteHeader(t *testing.T) {
 	_, consumed, err := Decode(make([]byte, HeaderSize-1))
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
