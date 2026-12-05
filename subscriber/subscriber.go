@@ -8,12 +8,17 @@ import (
 )
 
 type Subscriber struct {
-	Queue chan protocol.Message
-	conn  net.Conn
+	Queue            chan protocol.Message
+	conn             net.Conn
+	deliveryObserver func(protocol.Message)
 }
 
 func NewSubscriber(capacity int, conn net.Conn) *Subscriber {
 	return &Subscriber{Queue: make(chan protocol.Message, capacity), conn: conn}
+}
+
+func (s *Subscriber) SetDeliveryObserver(observer func(protocol.Message)) {
+	s.deliveryObserver = observer
 }
 
 func (s *Subscriber) Listen(ctx context.Context) error {
@@ -27,6 +32,9 @@ func (s *Subscriber) Listen(ctx context.Context) error {
 			}
 			if err := s.dispatchMessage(&msg, buffer); err != nil {
 				return err
+			}
+			if s.deliveryObserver != nil {
+				s.deliveryObserver(msg)
 			}
 		case <-ctx.Done():
 			return nil

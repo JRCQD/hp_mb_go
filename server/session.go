@@ -15,14 +15,20 @@ import (
 type Session struct {
 	conn          net.Conn
 	broker        *broker.Broker
+	metrics       *Metrics
 	subscriber    *subscriber.Subscriber
 	subscriptions map[string]*broker.Topic
 }
 
 func NewSession(conn net.Conn, b *broker.Broker) *Session {
+	return newSession(conn, b, nil)
+}
+
+func newSession(conn net.Conn, b *broker.Broker, metrics *Metrics) *Session {
 	return &Session{
 		conn:          conn,
 		broker:        b,
+		metrics:       metrics,
 		subscriptions: make(map[string]*broker.Topic),
 	}
 }
@@ -32,6 +38,9 @@ func (s *Session) Run(ctx context.Context) error {
 	defer cancel()
 
 	s.subscriber = subscriber.NewSubscriber(128, s.conn)
+	if s.metrics != nil {
+		s.subscriber.SetDeliveryObserver(s.metrics.recordDelivered)
+	}
 
 	stop := context.AfterFunc(ctx, func() {
 		s.conn.Close()
@@ -133,6 +142,10 @@ func (s *Session) dispatch(wm protocol.WireMessage) error {
 		return nil
 
 	default:
-		return s.broker.Dispatch(wm, s.subscriber)
+		err := s.broker.Dispatch(wm, s.subscriber)
+		if err == nil && s.metrics != nil && wm.Type == protocol.BroadcastMessage {
+			s.metrics.recordPublished(len(wm.Payload))
+		}
+		return err
 	}
 }

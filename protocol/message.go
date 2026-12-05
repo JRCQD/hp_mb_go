@@ -3,11 +3,15 @@ package protocol
 import (
 	"encoding/binary"
 	"io"
+	"time"
 )
 
 type Message struct {
 	Topic   []byte
 	Message []byte
+
+	// EnqueuedAt is internal delivery metadata and is not encoded on the wire.
+	EnqueuedAt time.Time
 }
 
 func (m *Message) Encode(dst []byte) (int, error) {

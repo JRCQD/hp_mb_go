@@ -107,15 +107,16 @@ func (r *TopicRegistry) Len() int {
 }
 
 func (r *TopicRegistry) Broadcast(name []byte, payload []byte) error {
-	topic, exists := r.Get(name)
+	return r.BroadcastMessage(protocol.Message{Topic: name, Message: payload})
+}
+
+func (r *TopicRegistry) BroadcastMessage(msg protocol.Message) error {
+	topic, exists := r.Get(msg.Topic)
 	if !exists {
 		return ErrNoSuchTopic
 	}
 
-	topic.broadcast(protocol.Message{
-		Topic:   name,
-		Message: payload,
-	})
+	topic.broadcast(msg)
 
 	return nil
 }
