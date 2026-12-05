@@ -151,7 +151,7 @@ func benchmarkUnsubscribe(b *testing.B, subscriberCount int) {
 
 	for b.Loop() {
 		b.StopTimer()
-		topic.subscribers[target] = struct{}{}
+		topic.subscribe(target)
 		b.StartTimer()
 
 		if err := registry.Unsubscribe(topicName, target); err != nil {

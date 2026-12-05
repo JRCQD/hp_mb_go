@@ -11,16 +11,17 @@ import (
 var ErrNoSuchTopic = errors.New("No topic with given name")
 
 type Topic struct {
-	Name        string
-	subscribers map[*subscriber.Subscriber]struct{}
-	mu          sync.RWMutex
+	Name            string
+	subscribers     []*subscriber.Subscriber
+	subscriberIndex map[*subscriber.Subscriber]int
+	mu              sync.RWMutex
 }
 
 func (t *Topic) broadcast(msg protocol.Message) {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 
-	for sub := range t.subscribers {
+	for _, sub := range t.subscribers {
 		sub.Queue <- msg
 	}
 }
@@ -29,17 +30,31 @@ func (t *Topic) subscribe(sub *subscriber.Subscriber) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	if t.subscribers == nil {
-		t.subscribers = make(map[*subscriber.Subscriber]struct{})
+	if t.subscriberIndex == nil {
+		t.subscriberIndex = make(map[*subscriber.Subscriber]int)
 	}
-	t.subscribers[sub] = struct{}{}
+	if _, exists := t.subscriberIndex[sub]; exists {
+		return
+	}
+	t.subscriberIndex[sub] = len(t.subscribers)
+	t.subscribers = append(t.subscribers, sub)
 }
 
 func (t *Topic) Unsubscribe(subscriber *subscriber.Subscriber) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	delete(t.subscribers, subscriber)
+	index, exists := t.subscriberIndex[subscriber]
+	if !exists {
+		return
+	}
+
+	lastIndex := len(t.subscribers) - 1
+	last := t.subscribers[lastIndex]
+	t.subscribers[index] = last
+	t.subscriberIndex[last] = index
+	t.subscribers = t.subscribers[:lastIndex]
+	delete(t.subscriberIndex, subscriber)
 }
 
 type TopicRegistry struct {
@@ -53,8 +68,9 @@ func NewRegistry() *TopicRegistry {
 
 func (r *TopicRegistry) Create(name []byte) (*Topic, error) {
 	topic := &Topic{
-		Name:        string(name),
-		subscribers: make(map[*subscriber.Subscriber]struct{}),
+		Name:            string(name),
+		subscribers:     make([]*subscriber.Subscriber, 0),
+		subscriberIndex: make(map[*subscriber.Subscriber]int),
 	}
 	actual, loaded := r.topics.LoadOrStore(topic.Name, topic)
 
