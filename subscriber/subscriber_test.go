@@ -148,3 +148,18 @@ func TestListenWritesMessageToSocket(t *testing.T) {
 		t.Fatal("Listen() did not stop after cancellation")
 	}
 }
+
+func TestListenReturnsWriteError(t *testing.T) {
+	client, server := net.Pipe()
+	if err := server.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	sub := NewSubscriber(1, client)
+	sub.Queue <- protocol.Message{Topic: []byte("events"), Message: []byte("hello")}
+
+	err := sub.Listen(context.Background())
+	if err == nil {
+		t.Fatal("Listen() error = nil, want socket write error")
+	}
+}

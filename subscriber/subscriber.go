@@ -25,7 +25,9 @@ func (s *Subscriber) Listen(ctx context.Context) error {
 			if !ok {
 				return errors.New("error receiving message")
 			}
-			s.dispatchMessage(&msg, buffer)
+			if err := s.dispatchMessage(&msg, buffer); err != nil {
+				return err
+			}
 		case <-ctx.Done():
 			return nil
 		}
